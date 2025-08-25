@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPOF: Single Point of Failure Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #e0e0e0;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 50px 20px;
+            background: rgba(220, 53, 69, 0.1);
+            border-radius: 20px;
+            border: 3px solid rgba(220, 53, 69, 0.4);
+            box-shadow: 0 15px 50px rgba(220, 53, 69, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(220, 53, 69, 0.1) 0%, transparent 70%);
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.1); opacity: 0.6; }
+        }
+
+        h1 {
+            font-size: 3.5em;
+            margin-bottom: 10px;
+            color: #dc3545;
+            text-shadow: 0 0 30px rgba(220, 53, 69, 0.8);
+            position: relative;
+            z-index: 2;
+        }
+
+        .subtitle {
+            font-size: 1.4em;
+            color: #ffc107;
+            font-weight: 300;
+            position: relative;
+            z-index: 2;
+        }
+
+        .section {
+            background: rgba(255, 255, 255, 0.08);
+            margin-bottom: 30px;
+            padding: 40px;
+            border-radius: 20px;
+            border: 2px solid rgba(255, 193, 7, 0.3);
+            backdrop-filter: blur(15px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 193, 7, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .section:hover::before {
+            left: 100%;
+        }
+
+        .section:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 60px rgba(255, 193, 7, 0.3);
+        }
+
+        h2 {
+            color: #ffc107;
+            font-size: 2.2em;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .icon {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(45deg, #dc3545, #ffc107);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4em;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+        }
+
+        .spof-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin: 30px 0;
+        }
+
+        .spof-card {
+            background: linear-gradient(135deg, rgba(220, 53, 69, 0.15), rgba(255, 193, 7, 0.1));
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid rgba(220, 53, 69, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .spof-card::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255, 193, 7, 0.2) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .spof-card:hover::after {
+            opacity: 1;
+        }
+
+        .spof-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(220, 53, 69, 0.4);
+        }
+
+        .risk-level {
+            display: inline-block;
+            padding: 8px 15px;
+            border-radius: 25px;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .critical { background: #dc3545; color: white; }
+        .high { background: #fd7e14; color: white; }
+        .medium { background: #ffc107; color: #000; }
+        .low { background: #28a745; color: white; }
+
+        .mitigation-strategy {
+            background: rgba(40, 167, 69, 0.15);
+            border: 2px solid rgba(40, 167, 69, 0.4);
+            padding: 25px;
+            border-radius: 12px;
+            margin: 15px 0;
+            position: relative;
+        }
+
+        .strategy-icon {
+            position: absolute;
+            top: -15px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+        }
+
+        .assessment-flow {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .flow-step {
+            flex: 1;
+            min-width: 200px;
+            background: linear-gradient(135deg, rgba(13, 110, 253, 0.2), rgba(111, 66, 193, 0.2));
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            border: 2px solid rgba(13, 110, 253, 0.4);
+            position: relative;
+        }
+
+        .flow-step::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2em;
+            color: #0d6efd;
+            font-weight: bold;
+        }
+
+        .flow-step:last-child::after {
+            display: none;
+        }
+
+        .step-number {
+            background: #0d6efd;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .incident-case {
+            background: rgba(220, 53, 69, 0.1);
+            border-left: 5px solid #dc3545;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 0 10px 10px 0;
+            position: relative;
+        }
+
+        .case-label {
+            position: absolute;
+            top: -12px;
+            left: 20px;
+            background: #dc3545;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .dependency-diagram {
+            background: #1a1a2e;
+            border-radius: 15px;
+            padding: 30px;
+            margin: 25px 0;
+            border: 2px solid rgba(255, 193, 7, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .node {
+            background: linear-gradient(45deg, #6f42c1, #0d6efd);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            display: inline-block;
+            margin: 10px;
+            font-weight: bold;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .spof-node {
+            background: linear-gradient(45deg, #dc3545, #fd7e14);
+            box-shadow: 0 0 20px rgba(220, 53, 69, 0.6);
+            animation: warning-pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes warning-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(220, 53, 69, 0.6); }
+            50% { box-shadow: 0 0 30px rgba(220, 53, 69, 0.9); }
+        }
+
+        .connection-line {
+            height: 3px;
+            background: linear-gradient(90deg, #6f42c1, #0d6efd);
+            margin: 20px 0;
+            position: relative;
+            border-radius: 2px;
+        }
+
+        .connection-line::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: -5px;
+            width: 0;
+            height: 0;
+            border-left: 10px solid #0d6efd;
+            border-top: 5px solid transparent;
+            border-bottom: 5px solid transparent;
+        }
+
+        .checklist {
+            background: rgba(40, 167, 69, 0.1);
+            border: 2px solid rgba(40, 167, 69, 0.3);
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+        }
+
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            margin: 12px 0;
+            padding: 10px;
+            border-radius: 8px;
+            transition: background 0.3s ease;
+        }
+
+        .checklist-item:hover {
+            background: rgba(40, 167, 69, 0.1);
+        }
+
+        .checkbox {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #28a745;
+            border-radius: 4px;
+            margin-right: 15px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .checkbox.checked {
+            background: #28a745;
+        }
+
+        .checkbox.checked::after {
+            content: '✓';
+            position: absolute;
+            top: -2px;
+            left: 3px;
+            color: white;
+            font-weight: bold;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 60px;
+            padding: 40px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 20px;
+            border-top: 4px solid #ffc107;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5em; }
+            .section { padding: 25px; }
+            .spof-grid { grid-template-columns: 1fr; }
+            .assessment-flow { flex-direction: column; }
+            .flow-step::after { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚠️ SPOF Analysis</h1>
+            <div class="subtitle">Single Point of Failure in Cybersecurity</div>
+        </header>
+
+        <div class="section">
+            <h2><span class="icon">🎯</span>What is a Single Point of Failure?</h2>
+            <p>A <strong>Single Point of Failure (SPOF)</strong> is any component in a system that, if it fails, would cause the entire system or critical functionality to become unavailable. In cybersecurity, SPOFs represent critical vulnerabilities that can be exploited by attackers or cause significant business disruption.</p>
+            
+            <div class="incident-case">
+                <div class="case-label">REAL INCIDENT</div>
+                <strong>Facebook Global Outage (October 2021):</strong> A single BGP configuration error caused Facebook, Instagram, WhatsApp, and Oculus to go offline for 6+ hours, affecting 3.5 billion users and costing an estimated $65 million per hour.
+            </div>
+            
+            <p><strong>Key Characteristics of SPOFs:</strong></p>
+            <ul style="margin-left: 20px; margin-top: 15px;">
+                <li>No redundancy or backup systems</li>
+                <li>Critical to system operation</li>
+                <li>Single failure causes system-wide impact</li>
+                <li>Often hidden in complex architectures</li>
+                <li>Prime targets for cyberattacks</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2><span class="icon">📋</span>Types of SPOFs in Cybersecurity</h2>
+            <div class="spof-grid">
+                <div class="spof-card">
+                    <div class="risk-level critical">CRITICAL RISK</div>
+                    <h3>🖥️ Infrastructure SPOFs</h3>
+                    <ul>
+                        <li>Single data center</li>
+                        <li>Core network switches</li>
+                        <li>Primary internet connection</li>
+                        <li>Main power supply</li>
+                        <li>DNS servers</li>
+                    </ul>
+                </div>
+
+                <div class="spof-card">
+                    <div class="risk-level high">HIGH RISK</div>
+                    <h3>💾 Application SPOFs</h3>
+                    <ul>
+                        <li>Single database server</li>
+                        <li>Authentication systems</li>
+                        <li>Load balancer failure</li>
+                        <li>API gateways</li>
+                        <li>Message queues</li>
+                    </ul>
+                </div>
+
+                <div class="spof-card">
+                    <div class="risk-level high">HIGH RISK</div>
+                    <h3>🔐 Security SPOFs</h3>
+                    <ul>
+                        <li>Single sign-on (SSO) systems</li>
+                        <li>Certificate authorities</li>
+                        <li>Key management systems</li>
+                        <li>Security monitoring tools</li>
+                        <li>Backup systems</li>
+                    </ul>
+                </div>
+
+                <div class="spof-card">
+                    <div class="risk-level medium">MEDIUM RISK</div>
+                    <h3>👥 Human SPOFs</h3>
+                    <ul>
+                        <li>Key personnel knowledge</li>
+                        <li>Admin credentials</li>
+                        <li>Undocumented processes</li>
+                        <li>Single vendor relationships</li>
+                        <li>Manual procedures</li>
+                    </ul>
+                </div>
+
+                <div class="spof-card">
+                    <div class="risk-level critical">CRITICAL RISK</div>
+                    <h3>☁️ Cloud SPOFs</h3>
+                    <ul>
+                        <li>Single cloud region</li>
+                        <li>Single cloud provider</li>
+                        <li>Availability zones</li>
+                        <li>Shared services</li>
+                        <li>Third-party integrations</li>
+                    </ul>
+                </div>
+
+                <div class="spof-card">
+                    <div class="risk-level high">HIGH RISK</div>
+                    <h3>🔗 Supply Chain SPOFs</h3>
+                    <ul>
+                        <li>Critical software dependencies</li>
+                        <li>Third-party services</li>
+                        <li>Hardware suppliers</li>
+                        <li>Service providers</li>
+                        <li>Update mechanisms</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2><span class="icon">🔍</span>SPOF Assessment Process</h2>
+            <div class="assessment-flow">
+                <div class="flow-step">
+                    <div class="step-number">1</div>
+                    <h4>Discovery</h4>
+                    <p>Map system architecture and identify all components</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-number">2</div>
+                    <h4>Analysis</h4>
+                    <p>Analyze dependencies and failure scenarios</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-number">3</div>
+                    <h4>Impact Assessment</h4>
+                    <p>Determine business impact of each failure</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-number">4</div>
+                    <h4>Risk Rating</h4>
+                    <p>Prioritize SPOFs by risk level</p>
+                </div>
+                <div class="flow-step">
+                    <div class="step-number">5</div>
+                    <h4>Mitigation</h4>
+                    <p>Implement redundancy and resilience measures</p>
+                </div>
+            </div>
+
+            <div class="dependency-diagram">
+                <h3 style="color: #ffc107; margin-bottom: 20px;">Example: System Dependency Analysis</h3>
+                <div style="text-align: center;">
+                    <div class="node">Web Application</div>
+                    <div class="connection-line"></div>
+                    <div class="node spof-node">⚠️ Single Database Server (SPOF)</div>
+                    <div class="connection-line"></div>
+                    <div class="node">Authentication Service</div>
+                    <div class="connection-line"></div>
+                    <div class="node spof-node">⚠️ Single Network Switch (SPOF)</div>
+                </div>
+                <p style="margin-top: 20px; text-align: center; color: #dc3545;"><strong>Risk:</strong> Failure of either highlighted component brings down entire system</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2><span class="icon">🛡️</span>SPOF Mitigation Strategies</h2>
+            
+            <div class="mitigation-strategy">
+                <div class="strategy-icon">🔄</div>
+                <h3>1. Redundancy Implementation</h3>
+                <p><strong>Active-Active Configuration:</strong> Multiple components running simultaneously</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Load-balanced web servers</li>
+                    <li>Database clustering with read replicas</li>
+                    <li>Multi-region deployments</li>
+                    <li>Multiple internet connections</li>
+                </ul>
+            </div>
+
+            <div class="mitigation-strategy">
+                <div class="strategy-icon">🔧</div>
+                <h3>2. Failover Systems</h3>
+                <p><strong>Active-Passive Configuration:</strong> Standby systems ready to take over</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Hot standby servers</li>
+                    <li>Database replication with automatic failover</li>
+                    <li>Backup power systems (UPS, generators)</li>
+                    <li>Secondary data centers</li>
+                </ul>
+            </div>
+
+            <div class="mitigation-strategy">
+                <div class="strategy-icon">🏗️</div>
+                <h3>3. Architectural Resilience</h3>
+                <p><strong>Design Patterns:</strong> Build failure resistance into architecture</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Microservices architecture</li>
+                    <li>Circuit breaker patterns</li>
+                    <li>Graceful degradation</li>
+                    <li>Auto-scaling capabilities</li>
+                </ul>
+            </div>
+
+            <div class="mitigation-strategy">
+                <div class="strategy-icon">📚</div>
+                <h3>4. Process & Knowledge Management</h3>
+                <p><strong>Human Factor Mitigation:</strong> Reduce dependency on individuals</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Comprehensive documentation</li>
+                    <li>Cross-training team members</li>
+                    <li>Automated procedures</li>
+                    <li>Incident response playbooks</li>
+                </ul>
+            </div>
+
+            <div class="mitigation-strategy">
+                <div class="strategy-icon">🔒</div>
+                <h3>5. Security-Specific Mitigations</h3>
+                <p><strong>Cybersecurity Focus:</strong> Protect against targeted attacks</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Multiple authentication factors</li>
+                    <li>Distributed security monitoring</li>
+                    <li>Backup security systems</li>
+                    <li>Zero-trust architecture</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2><span class="icon">📊</span>Famous SPOF Incidents</h2>
+            
+            <div class="incident-case">
+                <div class="case-label">CASE STUDY</div>
+                <strong>AWS US-East-1 Outages:</strong> Multiple major outages in this single region have taken down Netflix, Reddit, Airbnb, and thousands of other services, highlighting the risk of single-region dependencies.
+            </div>
+
+            <div class="incident-case">
+                <div class="case-label">CASE STUDY</div>
+                <strong>Equifax Data Breach (2017):</strong> A single unpatched Apache Struts server became the entry point for attackers to access personal data of 147 million Americans.
+            </div>
+
+            <div class="incident-case">
+                <div class="case-label">CASE STUDY</div>
+                <strong>SolarWinds Supply Chain Attack (2020):</strong> Compromise of a single software update mechanism affected over 18,000 organizations including government agencies.
+            </div>
+
+            <div class="incident-case">
+                <div class="case-label">CASE STUDY</div>
+                <strong>Fastly CDN Outage (2021):</strong> A single configuration change brought down major websites including Amazon, Reddit, CNN, and Spotify for nearly an hour.
+            </div>
+        </div>
+
+        <div class="section">
+            <h2><span class="icon">✅</span>SPOF Assessment Checklist</h2>
+            <div class="checklist">
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Identify all critical system components</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Map dependencies between components</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Perform failure scenario analysis</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Calculate business impact of failures</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Document recovery time objectives (RTO)</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Define recovery point objectives (RPO)</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Implement monitoring and alerting</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Test failover procedures regularly</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Review and update SPOF analysis quarterly</span>
+                </div>
+                <div class="checklist-item">
+                    <div class="checkbox" onclick="toggleCheck(this)"></div>
+                    <span>Train team on incident response procedures</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2><span class="icon">🎯</span>Best Practices for SPOF Prevention</h2>
+            
+            <h3 style="color: #74c0fc;">Design Principles:</h3>
+            <ul style="margin-left: 20px; margin-bottom: 20px;">
+                <li><strong>Assume Failure:</strong> Design systems expecting components to fail</li>
+                <li><strong>Fail Fast:</strong> Detect failures quickly and fail gracefully</li>
+                <li><strong>Isolate Failures:</strong> Prevent cascade failures across systems</li>
+                <li><strong>Monitor Everything:</strong> Comprehensive observability and alerting</li>
+                <li><strong>Automate Recovery:</strong> Reduce human intervention in failure scenarios</li>
+            </ul>
+
+            <h3 style="color: #74c0fc;">Operational Excellence:</h3>
+            <ul style="margin-left: 20px;">
+                <li><strong>Regular Testing:</strong> Chaos engineering and disaster recovery drills</li>
+                <li><strong>Continuous Improvement:</strong> Learn from incidents and update designs</li>
+                <li><strong>Documentation:</strong> Keep architecture and procedures current</li>
+                <li><strong>Cross-Training:</strong> Ensure multiple team members can handle critical tasks</li>
+                <li><strong>Vendor Diversification:</strong> Avoid single-vendor dependencies</li>
+            </ul>
+        </div>
+
+        <div class="footer">
+            <h3>🛡️ Key Takeaways</h3>
+            <p>Single Points of Failure are critical vulnerabilities that can cripple entire systems. In cybersecurity, identifying and mitigating SPOFs is essential for maintaining system availability, data integrity, and business continuity. A proactive approach combining redundancy, monitoring, and regular testing is crucial for building resilient systems.</p>
+            
+            <p style="margin-top: 20px;"><strong>Remember:</strong> The goal isn't to eliminate all SPOFs (which may be impossible), but to identify, assess, and mitigate the most critical ones based on business impact and risk tolerance.</p>
+        </div>
+    </div>
+
+    <script>
+        function toggleCheck(checkbox) {
+            checkbox.classList.toggle('checked');
+        }
+
+        // Add hover effects to cards
+        document.querySelectorAll('.spof-card').forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'scale(1.05) rotate(1deg)';
+            });
+            
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'scale(1) rotate(0deg)';
+            });
+        });
+
+        // Animate flow steps
+        document.querySelectorAll('.flow-step').forEach((step, index) => {
+            step.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-10px)';
+                this.style.boxShadow = '0 20px 40px rgba(13, 110, 253, 0.3)';
+            });
+            
+            step.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+                this.style.boxShadow = 'none';
+            });
+        });
+
+        // Add click animation to checklist items
+        document.querySelectorAll('.checklist-item').forEach(item => {
+            item.addEventListener('click', function() {
+                this.style.transform = 'scale(0.98)';
+                setTimeout(() => {
+                    this.style.transform = 'scale(1)';
+                }, 150);
+            });
+        });
+    </script>
+</body>
+</html>
